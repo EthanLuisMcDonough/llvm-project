@@ -1,4 +1,4 @@
-//===-- LICM.cpp - Loop Invariant Code Motion Pass ------------------------===//
+//===-- LICM.cpp - Loop Invaria/t Code Motion Pass ------------------------===//
 //
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -1721,8 +1721,10 @@ bool llvm::promoteLoopAccessesToScalars(
 
   // If there are reads outside the promoted set, then promoting stores is
   // definitely not safe.
-  if (HasReadsOutsideSet)
+  if (HasReadsOutsideSet) {
+    llvm::outs() << "HasReadsOutsideSet\n";
     StoreSafety = StoreUnsafe;
+  }
 
   if (StoreSafety == StoreSafetyUnknown && Deps.SafetyInfo.anyBlockMayThrow()) {
     // If a loop can throw, we have to insert a store along each unwind edge.
@@ -1731,8 +1733,10 @@ bool llvm::promoteLoopAccessesToScalars(
     // this by proving that the caller can't have a reference to the object
     // after return and thus can't possibly load from the object.
     Value *Object = getUnderlyingObject(SomePtr);
-    if (!isNotVisibleOnUnwindInLoop(Object, CurLoop, &Deps.DT))
+    if (!isNotVisibleOnUnwindInLoop(Object, CurLoop, &Deps.DT)) {
+      llvm::outs() << "isNotVisibleOnUnwindInLoop\n";
       StoreSafety = StoreUnsafe;
+    }
   }
 
   // Check that all accesses to pointers in the alias set use the same type.
@@ -1810,8 +1814,10 @@ bool llvm::promoteLoopAccessesToScalars(
         if (StoreSafety == StoreSafetyUnknown &&
             llvm::all_of(ExitBlocks, [&](BasicBlock *Exit) {
               return Deps.DT.dominates(Store->getParent(), Exit);
-            }))
+            })) {
+          llvm::outs() << "all_dominated\n";
           StoreSafety = StoreSafe;
+        }
 
         // If the store is not guaranteed to execute, we may still get
         // deref info through it.
@@ -2042,6 +2048,7 @@ static SmallVector<PointersAndHasReadsOutsideSet, 0> collectPromotionCandidates(
   BatchAAResults BatchAA(Deps.AA, &Deps.EEA);
   AliasSetTracker AST(BatchAA);
 
+  llvm::outs() << "=============\n";
   // Only conditionally executed stores need this, so compute it on demand to
   // keep the common case free.
   std::optional<SmallPtrSet<const StoreInst *, 8>> StoresWithInvariantAATags;
@@ -2055,7 +2062,9 @@ static SmallVector<PointersAndHasReadsOutsideSet, 0> collectPromotionCandidates(
   // Populate AST with potentially promotable accesses.
   SmallPtrSet<Value *, 16> AttemptingPromotion;
   foreachMemoryAccess(MSSA, L, [&](Instruction *I) {
+    llvm::outs() << "Visiting " << *I << "\n";
     if (isPotentiallyPromotable(I, L)) {
+      llvm::outs() << "Might promote " << *I << "\n";
       AttemptingPromotion.insert(I);
       if (StoreInst *SI = dyn_cast<StoreInst>(I);
           SI && SI->getAAMetadata() &&
@@ -2094,6 +2103,7 @@ static SmallVector<PointersAndHasReadsOutsideSet, 0> collectPromotionCandidates(
         return true;
       if (isRefSet(MR)) {
         // Remember reads outside the set.
+        llvm::outs() << "Found read out of set " << *I << "\n";
         Pair.setInt(true);
         // If this is a mod-only set and there are reads outside the set,
         // we will not be able to promote, so bail out early.

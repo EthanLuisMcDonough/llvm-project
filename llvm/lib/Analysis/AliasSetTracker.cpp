@@ -173,8 +173,10 @@ AliasResult AliasSet::aliasesMemoryLocation(const MemoryLocation &MemLoc,
 ModRefInfo AliasSet::aliasesUnknownInst(const Instruction *Inst,
                                         BatchAAResults &AA) const {
 
-  if (AliasAny)
+  if (AliasAny) {
+    llvm::outs() << "AliasAny: " << AliasAny << "\n";
     return ModRefInfo::ModRef;
+  }
 
   if (!Inst->mayReadOrWriteMemory())
     return ModRefInfo::NoModRef;
@@ -185,17 +187,23 @@ ModRefInfo AliasSet::aliasesUnknownInst(const Instruction *Inst,
     if (!C1 || !C2 || isModOrRefSet(AA.getModRefInfo(C1, C2)) ||
         isModOrRefSet(AA.getModRefInfo(C2, C1))) {
       // TODO: Could be more precise, but not really useful right now.
+      llvm::outs() << "Retruning ModRef\n";
       return ModRefInfo::ModRef;
     }
   }
 
   ModRefInfo MR = ModRefInfo::NoModRef;
   for (const auto &ASMemLoc : MemoryLocs) {
-    MR |= AA.getModRefInfo(Inst, ASMemLoc);
-    if (isModAndRefSet(MR))
+    auto Info = AA.getModRefInfo(Inst, ASMemLoc);
+    llvm::outs() << "Found " << Info << " for " << *Inst << " | " << *ASMemLoc.Ptr << "\n";
+    MR |= Info;
+    if (isModAndRefSet(MR)) {
+      llvm::outs() << "Returning " << MR << " for " << *Inst << " at end\n";
       return MR;
+    }
   }
 
+  llvm::outs() << "Returning " << MR << " for " << *Inst << " at end\n";
   return MR;
 }
 
